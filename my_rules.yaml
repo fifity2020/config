@@ -1,0 +1,218 @@
+# ============================================================================
+# 自定义规则与分组
+#  - rule-providers: 外部规则集 (自动下载更新)，用 RULE-SET 引用
+#  - rules: 插到底子规则最前面 (优先级最高)，语法与 mihomo rules 一致
+#  - proxy-groups: 追加自定义分组，可引用 adapter 生成的按机场地区组
+#    命名格式: "<emoji> <地区>-<机场名>"，如 "🇺🇸 美国-Airport1"
+#    地区: 香港 / 台湾 / 日本 / 新加坡 / 美国 / 韩国 / 英国 / 德国
+# ============================================================================
+
+# --- 外部规则集示例 ---
+rule-providers:
+#   # Gary's Club 央视/央视频直连规则 (每天更新)
+#   ysp:
+#     type: http
+#     behavior: domain
+#     url: "https://garysclub.sharewithyou.dpdns.org/ysp-live/ysp.list"
+#     path: ./ruleset/ysp.yaml
+#     interval: 86400
+#   # Cathy IPTV 白名单 (每天更新，domain + ipcidr 两个都要)
+#   cathy-domain:
+#     type: http
+#     behavior: domain
+#     url: "https://raw.githubusercontent.com/marcuccilli/Cathy/refs/heads/main/cathy_mihomo_domain.mrs"
+#     path: ./ruleset/cathy-domain.mrs
+#     interval: 86400
+#   cathy-ip:
+#     type: http
+#     behavior: ipcidr
+#     url: "https://raw.githubusercontent.com/marcuccilli/Cathy/refs/heads/main/cathy_mihomo_ipcidr.mrs"
+#     path: ./ruleset/cathy-ip.mrs
+#     interval: 86400
+  ysp:
+    type: http
+    behavior: domain
+    url: "https://garysclub.sharewithyou.dpdns.org/ysp-live/ysp.list"
+    path: ./ruleset/ysp.yaml
+    interval: 86400
+  cathy:  #cathy,yang1989,ppv,NBA
+    type: http
+    behavior: classical
+    url: "https://raw.githubusercontent.com/marcuccilli/Cathy/refs/heads/main/cathy_clash.yaml"
+    path: ./ruleset/cathy.yaml
+    interval: 86400
+  gary:
+    type: http
+    behavior: classical
+    url: "https://raw.githubusercontent.com/marcuccilli/gary/refs/heads/main/iptv_clash.yaml"
+    path: ./ruleset/gary.yaml
+    interval: 86400
+  iptv-Taiwan:
+    type: http
+    behavior: classical
+    url: "https://raw.githubusercontent.com/judy-gotv/openclash/main/Taiwan.yaml"
+    path: ./ruleset/Taiwan.yaml
+    interval: 86400
+  iptv:
+    type: http
+    behavior: classical
+    url: "https://raw.githubusercontent.com/judy-gotv/openclash/main/iptv.yaml"
+    path: ./ruleset/iptv.yaml
+    interval: 86400
+
+
+
+rules:
+  # 示例: 内网直连 (按需取消注释)
+  # - "DOMAIN-SUFFIX,example.com,DIRECT"
+
+  # --- 外部规则集引用 (取消注释即启用) ---
+  # - "RULE-SET,ysp,DIRECT"
+  # - "RULE-SET,cathy-domain,DIRECT"
+  # - "RULE-SET,cathy-ip,DIRECT,no-resolve"
+
+  # --- AI 类: 对地区要求严格，可指定从某机场选节点 ---
+  # (底子自带 ChatGPT/Claude/Gemini 等分组，如需锁定机场，在此覆盖)
+  # - "RULE-SET,ChatGPT / Domain,🤖 AI-美国专线"
+  # 局域网私有地址直连：底子只有 Private / Domain（域名规则集），没有 IP 版；
+  # 经 Clash 代理访问局域网 IP 会掉到 MATCH → 其他 → 代理节点，节点连不上内网就回 502
+  # （iptv-scanner 容器经 192.168.20.2:7890 代理访问 192.168.20.2:1234 就是这么坏的）
+  - "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve"
+  - "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve"
+  - "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve"
+  # Cathy 的流服务器 89.187.179.148:826，经美德自动超时；直连
+  - "IP-CIDR,89.187.179.148/32,DIRECT,no-resolve"
+  - "DOMAIN-SUFFIX,xiongmao.caonizuzong.indevs.in,香港-故转"   #panda
+  # IPTV 片源 filegear：DIRECT 已证实不通（11-21 日志 47 次失败 0 成功）；所有-自动按延迟总选香港02，
+  # 带宽差；用户 2026-11-30 实测改走日台新自动（日本/台湾/新加坡节点，片源在新加坡）
+  - "DOMAIN-SUFFIX,filegear-sg.me,🇯🇵🇹🇼🇸🇬 日台新自动"
+  # cdn.qd.je 在 Cathy 规则集里，走美德自动超时；用户 2026-11-30 实测改走日台新自动（原为 DIRECT）
+  - "DOMAIN-SUFFIX,cdn.qd.je,🇯🇵🇹🇼🇸🇬 日台新自动"
+  - "DOMAIN-SUFFIX,aniview.com,香港-故转"   #fashiontv+Secrets
+  - "DOMAIN-SUFFIX,evrideo.tv,香港-故转"    #fashiontv+Secrets
+  # Muse (muse.ai) 经香港02 连不上，手动切日本节点就通；改走日美自动测速组（两机场日本+美国节点都测）
+  # meta.com 一起走日美（Muse 登录走 auth.meta.com）
+  - "DOMAIN-SUFFIX,muse.ai,🇯🇵🇺🇸 日美自动"
+  - "DOMAIN-SUFFIX,meta.com,🇯🇵🇺🇸 日美自动"
+  # AI 服务经香港02 连不上（2026-11-29 Gemini 登录失败）：底子把 ChatGPT/Claude/Gemini/Grok
+  # 指向各自的 Selector 组，默认走 所有-自动，测速只看延迟，香港最近总胜出；
+  # 用 RULE-SET 在底子规则前截获，整组改走日美自动（日本已验证可通，美国是 AI 服务首选地区）
+  - "RULE-SET,ChatGPT / Domain,🇯🇵🇺🇸 日美自动"
+  - "RULE-SET,Claude / Domain,🇯🇵🇺🇸 日美自动"
+  - "RULE-SET,Gemini / Domain,🇯🇵🇺🇸 日美自动"
+  - "RULE-SET,Grok / Domain,🇯🇵🇺🇸 日美自动"
+  - "RULE-SET,Groq / Domain,🇯🇵🇺🇸 日美自动"
+  - "RULE-SET,Perplexity / Domain,🇯🇵🇺🇸 日美自动"
+  # YouTube 改走日台新自动：所有-自动按延迟选节点，香港最近总胜出，但香港02 带宽很差
+  # （2026-11-29 自动选香港02，YouTube 只有 480p）；测速只测延迟不测带宽，解决不了，
+  # 直接让 YouTube 走日本/台湾/新加坡节点（这三个地区到 YouTube 带宽好，香港不要，美国太远不要）
+  - "RULE-SET,Youtube / Domain,🇯🇵🇹🇼🇸🇬 日台新自动"
+  # 1. IPTV
+  - "RULE-SET,ysp,DIRECT"
+  - "RULE-SET,cathy,美德自动"
+  - "RULE-SET,gary,🇺🇸 Gary-US"
+  - "RULE-SET,iptv-Taiwan,🔯 台湾故转"
+  - "RULE-SET,iptv,🇯🇵🇩🇪 德日自动"
+
+proxy-groups:
+  # 覆盖底子 所有-自动：把测速改成 HTTPS（底子默认是 HTTP generate_204，只能测通不通；
+  # 香港02 就是 HTTP 能通、HTTPS 真流量全挂，才总被选中。改成 HTTPS 后，测速本身就是
+  # 一次 TLS+真请求，坏节点测速失败就被 max-failed-times 自动踢出，好了又自动回来，
+  # 不用按名字拉黑；明天 03 坏了也一样自动处理。exclude-filter 只保留底子原有的 直连|拒绝）
+  - name: "所有-自动"
+    type: url-test
+    include-all: true
+    tolerance: 50
+    interval: 180
+    max-failed-times: 3
+    url: "https://www.gstatic.com/generate_204"
+    exclude-filter: "直连|拒绝"
+
+  - name: "🤖 AI-美国专线"
+    type: select
+    proxies:
+      - "🇺🇸 美国-Airport1"
+  #     - "🇺🇸 美国-Airport2"
+  #     - "🇯🇵 日本-Airport1"
+  #     - "DIRECT"
+
+  - name: "🇺🇸🇩🇪 美德自动"
+    type: url-test
+    url: "https://www.gstatic.com/generate_204"
+    interval: 300
+    tolerance: 50
+    use:
+      - "Airport1"
+      - "Airport2"
+    filter: "(?i)美国|US|United States|🇺🇸|德国|DE|Germany|🇩🇪|法兰克福"
+    exclude-filter: "[2-9]x"
+
+  - name: "🇯🇵🇩🇪 德日自动"
+    type: url-test
+    url: "https://www.gstatic.com/generate_204"
+    interval: 300
+    tolerance: 50
+    use:
+      - "Airport1"
+      - "Airport2"
+    filter: "(?i)德国|DE|Germany|🇩🇪|法兰克福|日本|JP|Japan|🇯🇵"
+    exclude-filter: "[2-9]x"
+
+  # 日本自动测速组 (Muse 走日本：muse.ai/meta.com 经香港02 连不上，日本节点可通)
+  - name: "🇯🇵 日本自动"
+    type: url-test
+    url: "https://www.gstatic.com/generate_204"
+    interval: 300
+    tolerance: 50
+    use:
+      - "Airport1"
+      - "Airport2"
+    filter: "(?i)日本|JP|Japan|🇯🇵"
+    exclude-filter: "[2-9]x"
+
+  # 日美自动测速组 (AI 服务：日本+美国节点；香港02 被 AI 服务拦了，美国是 AI 服务首选地区，日本已验证可通)
+  - name: "🇯🇵🇺🇸 日美自动"
+    type: url-test
+    url: "https://www.gstatic.com/generate_204"
+    interval: 300
+    tolerance: 50
+    use:
+      - "Airport1"
+      - "Airport2"
+    filter: "(?i)日本|JP|Japan|🇯🇵|美国|US|United States|🇺🇸"
+    exclude-filter: "[2-9]x"
+
+  # 日台新自动测速组 (YouTube：日本+台湾+新加坡节点；这三个地区离得近、到 YouTube 带宽好；
+  # 香港不要（香港02 带宽差），美国太远不要)
+  - name: "🇯🇵🇹🇼🇸🇬 日台新自动"
+    type: url-test
+    url: "https://www.gstatic.com/generate_204"
+    interval: 300
+    tolerance: 50
+    use:
+      - "Airport1"
+      - "Airport2"
+    filter: "(?i)日本|JP|Japan|🇯🇵|台湾|TW|Taiwan|🇹🇼|TaiWan|新加坡|SG|Singapore|🇸🇬|狮城"
+    exclude-filter: "[2-9]x"
+
+  # Gary 专属订阅分流 (2026-11-25 截图核实: 德国旗节点名含 Gary01, 美国旗节点名含 Gary02;
+  # 节点名里没有 美国/US, 所以 adapter 自动生成的 🇺🇸 美国-Gary-us 是空的, 必须按 Gary01/Gary02 筛)
+  # 注意: use 里填 subscriptions.yaml 里给这个订阅起的名字 (路由器那份是 Gary-us;
+  # 如果那份起的是 gary01, 把下面两处 Gary-us 改成 gary01)
+  - name: "🇺🇸 Gary-US"
+    type: url-test
+    url: "https://www.gstatic.com/generate_204"
+    interval: 300
+    tolerance: 50
+    use:
+      - "Gary-us"
+    filter: "Gary02"
+
+  - name: "🇩🇪 Gary-DE"
+    type: url-test
+    url: "https://www.gstatic.com/generate_204"
+    interval: 300
+    tolerance: 50
+    use:
+      - "Gary-us"
+    filter: "Gary01"
